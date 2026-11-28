@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extensionName__",
+  "short_name": "Turnrail",
+  "default_locale": "en",
+  "version": "0.5.1",
+  "description": "__MSG_extensionDescription__",
+  "icons": {
+    "16": "icons/turnrail-16.png",
+    "32": "icons/turnrail-32.png",
+    "48": "icons/turnrail-48.png",
+    "128": "icons/turnrail-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "history.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "settings.js",
+        "navigation.js"
+      ],
+      "run_at": "document_idle",
+      "css": [
+        "navigation.css"
+      ]
+    }
+  ],
+  "permissions": [
+    "storage"
+  ],
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/turnrail-16.png",
+      "32": "icons/turnrail-32.png"
+    },
+    "default_popup": "settings.html"
+  }
+}

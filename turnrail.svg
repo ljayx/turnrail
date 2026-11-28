@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Turnrail</title>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="#3733A5"/>
+  <g fill="#F4F1FF">
+    <rect x="28" y="30" width="44" height="12" rx="6"/>
+    <rect x="28" y="86" width="32" height="12" rx="6"/>
+  </g>
+  <path fill="#D8FC70" d="M38 52h65l-11 12 11 12H38a10 10 0 0 1-10-10v-4a10 10 0 0 1 10-10Z"/>
+</svg>

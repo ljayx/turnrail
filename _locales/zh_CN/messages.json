@@ -1,0 +1,4 @@
+{
+  "extensionName": { "message": "Turnrail 对话刻度" },
+  "extensionDescription": { "message": "通过会话旁的短线预览和跳转到 ChatGPT 中已加载的任意一轮对话。" }
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Turnrail settings</title>
+  <link rel="icon" href="turnrail.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="settings.js"></script>
+  <script defer src="options.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="turnrail.svg" width="36" height="36" alt="">
+      <h1 data-text="settings">Turnrail settings</h1>
+    </header>
+    <fieldset>
+      <legend data-text="position">Navigation position</legend>
+      <div id="positions"></div>
+    </fieldset>
+    <div class="row">
+      <label for="batchSize" data-text="batchSize">Turns per load</label>
+      <input id="batchSize" type="number" min="1" max="100" step="1" required aria-describedby="range">
+    </div>
+    <div class="hint" id="range" data-text="range"></div>
+    <div class="row">
+      <label for="previewContent" data-text="previewContent">Preview content</label>
+      <select id="previewContent">
+        <option value="question-reply" data-text="questionReply">Question and reply</option>
+        <option value="question-only" data-text="questionOnly">Question only</option>
+        <option value="off" data-text="previewOff">Off</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="markerSpacing" data-text="markerSpacing">Marker spacing</label>
+      <select id="markerSpacing">
+        <option value="auto" data-text="spacingAuto">Automatic</option>
+        <option value="comfortable" data-text="spacingComfortable">Comfortable</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language"><option value="en" lang="en">English</option><option value="zh" lang="zh">中文</option></select>
+    </div>
+    <div role="status" id="status"></div>
+  </main>
+</body>
+</html>

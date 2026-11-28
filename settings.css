@@ -1,0 +1,23 @@
+:root { color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+* { box-sizing: border-box; }
+body { min-width: 320px; margin: 0; }
+main { max-width: 420px; margin: 0 auto; padding: 22px 24px 12px; }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+h1 { font-size: 21px; letter-spacing: -.035em; line-height: 1.25; margin: 0; }
+fieldset { border: 0; margin: 0 0 18px; padding: 0; }
+legend, .row label { font-weight: 600; }
+legend { padding: 0; margin-bottom: 8px; }
+#positions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#positions label, select, input[type=number] { padding: 6px 9px; border-radius: 7px; border: 1px solid color-mix(in srgb, CanvasText 26%, Canvas); }
+#positions label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; }
+#positions label:has(:checked) { border-color: CanvasText; background: color-mix(in srgb, CanvasText 7%, Canvas); }
+input[type=radio] { accent-color: CanvasText; margin: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.row + .row { margin-top: 14px; }
+select, input[type=number] { color: inherit; background: Canvas; font: inherit; font-size: 14px; }
+input[type=number] { width: 5em; }
+input[aria-invalid="true"] { border-color: light-dark(#ad302e, #ff9e9a); }
+.hint, #status { font-size: 12px; color: color-mix(in srgb, CanvasText 72%, Canvas); }
+.hint { margin: 5px 0 18px; }
+#status { min-height: 1.5em; margin-top: 8px; }
+@media (min-width: 560px) { main { margin-top: 8vh; } }

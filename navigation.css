@@ -1,0 +1,8 @@
+/* Only the sentinel selected by an explicit button click is brought into view.
+   Stick it in flow so the native pager retains the reader's scroll anchor. */
+[data-app-action-timeline-scroll] [data-rail-chat-transcript] > [data-turn-nav-request-page]:first-child {
+  position: sticky;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
