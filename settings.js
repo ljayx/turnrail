@@ -39,6 +39,7 @@ const turnNavSettings = (() => {
   function watch(callback) {
     let current = { ...defaults };
     const changed = new Set();
+    let initialized = false;
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local") return;
       for (const key of Object.keys(defaults)) {
@@ -47,12 +48,13 @@ const turnNavSettings = (() => {
           changed.add(key);
         }
       }
-      callback(normalize(current));
+      if (initialized) callback(normalize(current));
     });
     return chrome.storage.local.get(defaults).then(stored => {
       for (const key of Object.keys(defaults)) {
         if (!changed.has(key)) current[key] = stored[key];
       }
+      initialized = true;
       callback(normalize(current));
     });
   }

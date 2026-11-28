@@ -31,4 +31,4 @@ Click the Turnrail icon in Chrome’s toolbar or Extensions menu. Changes apply 
 | Marker spacing | Automatic or comfortable | Automatic |
 | Language | English or Simplified Chinese | English |
 
-Turnrail reads previews from the conversation in your tab. Chrome stores your preferences locally.
+Turnrail indexes turns by ID. It reads text in your tab only for the marker being previewed, and only the question in **Question only** mode. Turning previews **Off** clears the current preview and stops further text extraction. Chrome stores your preferences locally.

@@ -22,11 +22,16 @@ SITE = """() => {
   const props = {rows: [], getRowKey: row => row.turnKey, onApiChange() {}};
   document.querySelector('[data-virtualized-turn]').__reactFiber$fixture = {memoizedProps:props};
   window.requests = 0;
+  window.previewReads = [];
   let oldest = 35, inFlight = false;
   function publish() {
-    props.rows = Array.from({length:40-oldest}, (_, i) => ({
-      turnKey:String(oldest+i), turn:{items:[{type:'user-message',message:'Question '+(oldest+i)}]}
-    }));
+    props.rows = Array.from({length:40-oldest}, (_, i) => {
+      const id = oldest+i;
+      return {turnKey:String(id), turn:{items:[
+        {type:'user-message', get message(){previewReads.push('q'+id); return 'Question '+id}},
+        {type:'assistant-message', get content(){previewReads.push('a'+id); return 'Answer '+id}}
+      ]}};
+    });
   }
   function load() {
     if(inFlight || oldest===1) return;
@@ -259,6 +264,7 @@ with sync_playwright() as pw:
     expect(classic.get_by_role("tooltip").locator("p")).to_be_hidden()
     preview_setting.select_option(label="关闭预览")
     expect(classic.get_by_role("tooltip")).to_have_count(0)
+    expect(classic.locator("#chatgpt-turn-nav #preview")).to_have_text("")
     expect(cm.nth(80)).not_to_have_attribute("aria-describedby", "preview")
     spacing_setting.select_option(label="宽松")
     expect(cm.first).to_have_css("height", "14px")
@@ -316,6 +322,7 @@ with sync_playwright() as pw:
                         "saved_without_blur":"8","tab_stops_in_160_turns":1}, outcomes
     # Even a newly opened virtual pane showing only an assistant reply still
     # has an index and accepts jumps to questions outside the viewport.
+    preview_setting.select_option(label="关闭预览")
     page.reload()
     page.evaluate(SITE)
     page.evaluate("""()=>{document.querySelector('[data-user-message-bubble]').remove();
@@ -323,9 +330,22 @@ with sync_playwright() as pw:
       fiber.updateQueue={memoCache:{data:[[{getEntryGeometry(){},
         async scrollToKey(id){window.lastJump=id}
       }]]}}}""")
+    # Hold the first preferences read open; hover and an unrelated settings
+    # change must not briefly enable previews before the saved Off arrives.
+    page.evaluate("""() => {
+      const get = chrome.storage.local.get;
+      chrome.storage.local.get = defaults => new Promise(resolve => {
+        window.finishSettings = () => resolve(get(defaults));
+      });
+    }""")
     install_navigation(page)
+    initial_marks = host.locator("nav button")
+    expect(initial_marks).to_have_count(5)
+    initial_marks.first.hover()
+    page.evaluate("chrome.storage.local.set({batchSize:9})")
+    assert page.evaluate("previewReads") == []
+    page.evaluate("finishSettings()")
     expect(marks).to_have_count(5)
-    preview_setting.select_option(label="关闭预览")
     marks.last.hover()
     expect(page.get_by_role("tooltip")).to_have_count(0)
     expect(more).to_have_css("opacity", "1")
@@ -333,6 +353,30 @@ with sync_playwright() as pw:
     page.wait_for_function("window.lastJump === '35'")
     expect(page.get_by_role("tooltip")).to_have_count(0)
     assert page.evaluate("requests") == 0
+    assert page.evaluate("previewReads") == []
+    # Use a fresh pane to verify re-enabling preview for an unmounted turn.
+    page.reload()
+    page.evaluate(SITE)
+    install_navigation(page)
+    expect(marks).to_have_count(5)
+    marks.first.hover()
+    more.click()
+    expect(marks).to_have_count(14)
+    assert page.evaluate("previewReads") == []
+    marks.first.hover()
+    preview_setting.select_option(label="仅提问")
+    expect(page.get_by_role("tooltip")).to_have_text("Question 26")
+    assert set(page.evaluate("previewReads")) == {"q26"}
+    preview_setting.select_option(label="提问和回复")
+    expect(page.get_by_role("tooltip")).to_contain_text("Answer 26")
+    assert set(page.evaluate("previewReads")) == {"q26", "a26"}
+    preview_setting.select_option(label="关闭预览")
+    expect(host.locator("#preview")).to_have_text("")
+    page.evaluate("previewReads.length = 0")
+    marks.last.focus()
+    marks.last.press("Home")
+    assert page.evaluate("previewReads") == []
+    assert page.evaluate("requests") == 1
     for value in ["1", "100"]:
         settings.locator("#batchSize").fill(value)
         settings.reload()

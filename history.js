@@ -1,5 +1,4 @@
-// Keep the site-specific adapter in the page world. Only compact previews and
-// turn keys cross into the isolated navigation UI.
+// Keep the native list in the page world. Indexing only needs the turn keys.
 (() => {
   let previousRows;
   let previousTranscript;
@@ -53,29 +52,41 @@
     const { rows } = timeline(transcript);
     const state = rows ? "ready" : transcript.querySelector("[data-turn-key]") ? "unsupported" : "loading";
     const id = transcript.dataset.chatgptConversationSelectionTarget;
-    if (!force && transcript === previousTranscript && id === previousId && rows === previousRows && state === previousState) return;
+    if (!force && transcript === previousTranscript && id === previousId && rows === previousRows?.deref() && state === previousState) return;
     previousId = id;
-    previousRows = rows;
+    previousRows = rows ? new WeakRef(rows) : undefined;
     previousTranscript = transcript;
     previousState = state;
-    const turns = [];
+    const turnIds = [];
     if (state === "ready") {
       for (const row of rows) {
         const items = row.turn?.items || [];
-        const user = items.find(item => item.type === "user-message" && !item.isToolOutput);
-        if (user && typeof row.turnKey === "string") turns.push({
-          id: row.turnKey, question: snippet(user.message), answer: replyPreview(items.findLast(i => i.type === "assistant-message"))
-        });
+        if (typeof row.turnKey === "string" && items.some(item => item.type === "user-message" && !item.isToolOutput))
+          turnIds.push(row.turnKey);
       }
     }
     document.dispatchEvent(new CustomEvent("turn-nav:index", {
-      detail: JSON.stringify({ id, state, turns,
+      detail: JSON.stringify({ id, state, turnIds,
         oldestKey: rows?.[0]?.turnKey })
     }));
   }
 
   document.addEventListener("turn-nav:sync", e => {
     if (e.target.matches?.("[data-rail-chat-transcript]")) sync(e.target, e.detail === "force");
+  });
+  document.addEventListener("turn-nav:preview", event => {
+    const transcript = event.target;
+    if (!transcript.matches?.("[data-rail-chat-transcript]") || typeof event.detail !== "string") return;
+    let request;
+    try { request = JSON.parse(event.detail); } catch { return; }
+    if (typeof request?.id !== "string" || !["question-only", "question-reply"].includes(request.mode)) return;
+    const { rows } = timeline(transcript);
+    const items = rows?.find(row => row.turnKey === request.id)?.turn?.items;
+    const user = items?.find(item => item.type === "user-message" && !item.isToolOutput);
+    if (!user) return;
+    const preview = { question: snippet(user.message) };
+    if (request.mode === "question-reply") preview.answer = replyPreview(items.findLast(item => item.type === "assistant-message"));
+    transcript.dispatchEvent(new CustomEvent("turn-nav:preview-result", { detail: JSON.stringify(preview) }));
   });
   document.addEventListener("turn-nav:cancel", () => pendingJump?.abort());
   document.addEventListener("turn-nav:jump", async event => {

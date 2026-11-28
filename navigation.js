@@ -1,5 +1,6 @@
 (() => {
-  let settings = turnNavSettings.defaults;
+  // Wait for the saved preview preference before reading any message text.
+  let settings = { ...turnNavSettings.defaults, previewContent: "off" };
   let labels = turnNavSettings.strings[settings.language];
   const message = [
     '[data-content-search-unit-key$=":user"]', '[data-content-search-unit-key$=":assistant"]',
@@ -79,7 +80,7 @@
   let transferMoreFocus = false;
   function startIndex() {
     if (!visibleStartKey || !history) return 0;
-    return Math.max(0, history.findIndex(turn => turn.id === visibleStartKey));
+    return Math.max(0, history.indexOf(visibleStartKey));
   }
   let lastIds = [];
   const routeId = () => location.pathname.match(/\/c\/([\w-]+)(?:\/|$)/)?.[1];
@@ -140,9 +141,9 @@
     }
     if (head !== timedOutHead) timedOutHead = null;
     if (batch) {
-      const before = batch.anchor ? history.findIndex(item => item.id === batch.anchor) : history.length;
+      const before = batch.anchor ? history.indexOf(batch.anchor) : history.length;
       const keep = Math.max(0, before - batch.size);
-      visibleStartKey = keep ? history[keep].id : null;
+      visibleStartKey = keep ? history[keep] : null;
       if (before < 0 || before >= batch.size || !head || batch.transcript !== transcript) batch = null;
       else if (!pendingPage && !batch.paused) requestPage(transcript, head);
     }
@@ -164,7 +165,7 @@
         transcript.dataset.chatgptConversationSelectionTarget !== routeId()) return;
     readerScrolling = false;
     if (batch?.paused && batch.transcript === transcript) batch.paused = false;
-    else batch = { anchor: history[startIndex()]?.id, size: settings.batchSize, transcript };
+    else batch = { anchor: history[startIndex()], size: settings.batchSize, transcript };
     timedOutHead = null;
     refresh();
   });
@@ -285,20 +286,42 @@
     rail.children[preview]?.removeAttribute("aria-describedby");
     preview = -1;
     card.hidden = true;
+    title.textContent = "";
+    excerpt.textContent = "";
+  }
+
+  function nativePreview(transcript, id, mode) {
+    // DOM events are synchronous across the two extension worlds. Keep the
+    // response scoped to this pane and discard it after rendering the card.
+    let detail;
+    const receive = event => { detail = event.detail; };
+    transcript.addEventListener("turn-nav:preview-result", receive);
+    try {
+      transcript.dispatchEvent(new CustomEvent("turn-nav:preview", {
+        bubbles: true, detail: JSON.stringify({ id, mode })
+      }));
+      if (typeof detail === "string") return JSON.parse(detail);
+    } catch { /* Fall back to the mounted message. */ }
+    finally { transcript.removeEventListener("turn-nav:preview-result", receive); }
   }
 
   function showPreview(index) {
     if (settings.previewContent === "off") return;
+    if (page !== location.pathname || (observedList && (!observedList.isConnected ||
+        observedList.dataset.chatgptConversationSelectionTarget !== routeId()))) { closePreview(); return; }
     const button = rail.children[index];
     if (!button) return;
     if (preview !== index) closePreview();
     preview = index;
     button.setAttribute("aria-describedby", "preview");
     const item = turns[index];
-    title.textContent = item.questionText || textOf(item.question, labels.question);
+    const locating = item.id === locatingId;
+    const mode = locating ? "question-only" : settings.previewContent;
+    const native = history && observedList ? nativePreview(observedList, item.id, mode) : null;
+    title.textContent = native?.question || textOf(item.question, labels.question);
     excerpt.hidden = settings.previewContent === "question-only";
     if (excerpt.hidden) excerpt.textContent = "";
-    else excerpt.textContent = item.id === locatingId ? labels.locating : item.answerText || textOf(item.answer, labels.noAnswer);
+    else excerpt.textContent = locating ? labels.locating : native?.answer || textOf(item.answer, labels.noAnswer);
     const bounds = button.getBoundingClientRect();
     const origin = host.getBoundingClientRect();
     const leftSpace = bounds.left - 14;
@@ -344,7 +367,7 @@
     if (readerScrolling && visibleStartKey && scroller) {
       const box = scroller.getBoundingClientRect();
       const row = document.elementFromPoint(box.left + box.width / 2, readingLine())?.closest("[data-turn-key]");
-      const index = row && history?.findIndex(turn => turn.id === row.dataset.turnKey);
+      const index = row && history?.indexOf(row.dataset.turnKey);
       if (index != null && index >= 0 && index < startIndex()) {
         visibleStartKey = null;
         scheduleRefresh();
@@ -397,6 +420,7 @@
       if (anchor) keepMarkerInView(anchor);
     }
     if (next.previewContent === "off") closePreview();
+    else if (preview !== -1 && previous.previewContent !== next.previewContent) showPreview(preview);
     else if (previous.previewContent === "off") {
       const marker = rail.querySelector("button:focus-visible") || rail.querySelector("button:hover");
       if (marker) showPreview(Number(marker.dataset.index));
@@ -444,6 +468,7 @@
     positionHost(transcript);
     const virtual = !!transcript && !!routeId();
     if (virtual && !history) {
+      closePreview();
       turns = [];
       rendered = [];
       lastIds = [];
@@ -455,12 +480,11 @@
       return;
     }
     const mounted = new Map(visible.map(item => [item.id, item]));
-    turns = history ? history.slice(startIndex()).map(item => ({
-      ...mounted.get(item.id), id: item.id, questionText: item.question, answerText: item.answer
-    })) : visible;
+    turns = history ? history.slice(startIndex()).map(id => mounted.get(id) || { id }) : visible;
     rendered = [];
     turns.forEach((item, index) => { if (item.question) rendered.push({ ...item, index }); });
     if (!turns.length) {
+      closePreview();
       if (more.hidden) host.remove();
       else if (!host.isConnected) document.body.append(host);
       feedback("");
@@ -518,6 +542,7 @@
   rail.addEventListener("pointerleave", closePreview);
   rail.addEventListener("focusout", closePreview);
   rail.addEventListener("scroll", () => {
+    if (card.hidden) return;
     const hovered = rail.querySelector("button:focus-visible") || rail.querySelector("button:hover");
     if (hovered) showPreview(Number(hovered.dataset.index));
     else closePreview();
@@ -617,9 +642,9 @@
     rail.children[index].setAttribute("aria-current", "location");
     if (history && firstRemoteJump && !target.question?.isConnected) {
       locatingId = target.id;
-      showPreview(index);
+      if (rail.children[index].matches(":hover, :focus")) showPreview(index);
       // A cold native jump can block the main thread. Paint the selection
-      // and cached prompt before starting that work in the next task.
+      // and preview before starting that work in the next task.
       paintFrame = requestAnimationFrame(() => {
         paintFrame = 0;
         landingTimer = setTimeout(() => {
@@ -657,7 +682,7 @@
     if (typeof event.detail !== "string") return;
     let data;
     try { data = JSON.parse(event.detail); } catch { return; }
-    if (data.id !== routeId() || !Array.isArray(data.turns)) return;
+    if (data?.id !== routeId() || !Array.isArray(data?.turnIds)) return;
     nativeState = data.state;
     if (data.state === "ready") {
       if (oldestKey !== data.oldestKey) {
@@ -665,7 +690,7 @@
         if (!batch) visibleStartKey = null;
       }
       oldestKey = data.oldestKey;
-      history = data.turns;
+      history = data.turnIds;
     }
     scheduleRefresh();
   });
